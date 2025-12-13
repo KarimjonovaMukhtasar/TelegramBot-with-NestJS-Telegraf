@@ -1,6 +1,10 @@
-import { Action, Ctx, On, Start, Update } from '@maks1ms/nestjs-telegraf';
+import { Action, Ctx, Hears, On, Start, Update } from '@maks1ms/nestjs-telegraf';
 import { BotContext } from 'src/context/botContext';
 import { Context } from 'telegraf';
+import { Markup } from 'telegraf';
+
+import { REGIONS } from "../helpers/regions.data"
+import { keyboardFromArray } from 'src/helpers/helper.function';
 
 @Update()
 export class BotUpdate {
@@ -70,7 +74,19 @@ export class BotUpdate {
 
   }
 
-  @On('text')
+  @On('contact')
+  async onContact(@Ctx() ctx: BotContext) {
+    if (ctx.session.step == 'ask_phone') {
+      const phone = ctx.message?.['contact'].phone_number;
+      ctx.session.phone = phone;
+      ctx.session.step = 'ask_region';
+      await ctx.reply(
+        'CHOOSE YOUR REGION:',
+        await keyboardFromArray(Object.keys(REGIONS))
+      )
+    }
+  }
+@On('text')
   async onText(@Ctx() ctx: BotContext) {
     const text = ctx.message?.['text'];
     if (ctx.session.step == 'ask_name') {
@@ -84,15 +100,45 @@ export class BotUpdate {
         },
       });
     }
+  else if(ctx.session.step == 'ask_district'){
+     if(!ctx.message) return;
+     if(typeof ctx.message !== 'object') return
+     if(!('text' in ctx.message)) return;
+     const text = ctx.message.text
+     const region = ctx.session.region!
+     if(!REGIONS[region].includes(text)){
+        ctx.reply('Please, choose a district from the keyboard')
+        return
+     }
+     ctx.session.district = text
+     ctx.session.step = 'registered'
+     ctx.reply(`YOU HAVE SUCCESSFULLY REGISTERED NOW!\n\n NOW CHECK YOUR DETAILS:\n\n
+        fullName:     ${ctx.session.name},\n
+        phoneNumber:  ${ctx.session.phone}, \n
+        region:       ${ctx.session.region},\n
+        district:     ${ctx.session.district}\n`, 
+      Markup.removeKeyboard()
+     )
+     return
   }
-
-  @On('contact')
-  async onContact(@Ctx() ctx: BotContext) {
-    if (ctx.session.step == 'ask_phone') {
-      const phone = ctx.message?.['contact'].phone_number;
-      ctx.session.phone = phone;
-      ctx.session.step = 'registered';
-      ctx.reply('THANKS FOR REGISTERING ON OUR BOT!');
-    }
+   else if(ctx.session.step == 'ask_region'){
+     if(!ctx.message) return "WRONG";
+     if(typeof ctx.message !== 'object') return "WRONG"
+     if(!('text' in ctx.message)) return "WRONG";
+     const text = ctx.message.text
+       if(!REGIONS[text]){
+        ctx.reply("Please, choose a region from the keyboard options")
+        return 
+      }
+     ctx.session.region = text
+     ctx.session.step = 'ask_district'
+     ctx.reply(`CHOOSE YOUR DISTRICT NOW:`, 
+      await keyboardFromArray(REGIONS[text])
+     )
   }
 }
+
+}
+
+
+

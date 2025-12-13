@@ -13,6 +13,8 @@ interface SessionContext {
     step?: "check_subscription" |"ask_name" | "ask_phone" | "registered" | "ask_region" | "ask_district" 
     name?: string,
     phone?: string,
+    region?: string,
+    district?: string
 }
 
 export class BotContext extends Context{
